@@ -3953,6 +3953,17 @@ public class Theme {
         sortAccents(themeInfo);
         themes.add(currentDayTheme = defaultTheme = themeInfo);
         themesDict.put("Blue", themeInfo);
+        
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Liquid Glass";
+        themeInfo.assetName = "liquid_glass.attheme";
+        themeInfo.previewBackgroundColor = 0xaa0b0f14;
+        themeInfo.previewInColor = 0xaa141c24;
+        themeInfo.previewOutColor = 0xaa003322;
+        themeInfo.sortIndex = 0;
+        themes.add(0, themeInfo);
+        themesDict.put("Liquid Glass", themeInfo);
+        currentDayTheme = defaultTheme = currentNightTheme = themeInfo;
 
         themeInfo = new ThemeInfo();
         themeInfo.name = "Dark Blue";
@@ -3976,7 +3987,7 @@ public class Theme {
                 );
         sortAccents(themeInfo);
         themes.add(themeInfo);
-        themesDict.put("Dark Blue", currentNightTheme = themeInfo);
+        themesDict.put("Dark Blue",themeInfo);
 
         themeInfo = new ThemeInfo();
         themeInfo.name = "Arctic Blue";
