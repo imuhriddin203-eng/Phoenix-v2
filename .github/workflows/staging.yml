@@ -35,6 +35,11 @@ jobs:
         with:
           fetch-depth: 1
           submodules: recursive
+      - name: Apply Phoenix Branding & Icons
+        run: |
+          pip install pillow
+          python scripts/setup_phoenix.py
+    
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
