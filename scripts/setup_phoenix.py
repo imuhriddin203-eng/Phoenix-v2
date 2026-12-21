@@ -82,17 +82,20 @@ def update_all_names():
 
 
 def update_package_and_apk_name():
-    gradle_files = ["TMessagesProj/build.gradle", "TMessagesProj_App/build.gradle"]
+    gradle_files = ["build.gradle", "TMessagesProj/build.gradle", "TMessagesProj_App/build.gradle"]
     for g_path in gradle_files:
         if os.path.exists(g_path):
             with open(g_path, "r", encoding="utf-8") as f:
                 code = f.read()
 
+            # Asosiy nu.gpu.nagram paket nomini to'liq almashtirish
+            code = code.replace("nu.gpu.nagram", NEW_PACKAGE)
             code = re.sub(
-                r'applicationId\s+["\'][^"\']+["\']',
+                r'applicationId\s*=?\s*["\'][^"\']+["\']',
                 f'applicationId "{NEW_PACKAGE}"',
                 code
             )
+            # APK fayl nomidagi Nagram/NagramX so'zini Phoenix qilish
             code = code.replace('"NagramX', '"Phoenix').replace('"Nagram', '"Phoenix')
             code = code.replace("'NagramX", "'Phoenix").replace("'Nagram", "'Phoenix")
 
@@ -104,6 +107,7 @@ def update_package_and_apk_name():
         if os.path.exists(gs):
             with open(gs, "r", encoding="utf-8") as f:
                 gs_data = f.read()
+            gs_data = gs_data.replace("nu.gpu.nagram", NEW_PACKAGE)
             gs_data = re.sub(r'"package_name"\s*:\s*"[^"]+"', f'"package_name": "{NEW_PACKAGE}"', gs_data)
             with open(gs, "w", encoding="utf-8") as f:
                 f.write(gs_data)
