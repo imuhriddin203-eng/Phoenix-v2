@@ -128,3 +128,5 @@ if __name__ == "__main__":
     update_icons()
     update_app_name()
     enable_global_blur()
+    fix_signing()
+
