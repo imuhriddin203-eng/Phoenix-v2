@@ -82,35 +82,34 @@ def update_all_names():
 
 
 def update_package_and_apk_name():
-    gradle_files = ["build.gradle", "TMessagesProj/build.gradle", "TMessagesProj_App/build.gradle"]
-    for g_path in gradle_files:
+    # Butun loyiha bo'ylab barcha konfiguratsiya fayllarida nu.gpu.nagram ni almashtirish
+    target_exts = (".gradle", ".kts", ".properties", ".json", ".xml")
+    for root, dirs, files in os.walk("."):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        for file in files:
+            if file.endswith(target_exts):
+                path = os.path.join(root, file)
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        content = f.read()
+                    if "nu.gpu.nagram" in content:
+                        content = content.replace("nu.gpu.nagram", NEW_PACKAGE)
+                        with open(path, "w", encoding="utf-8") as f:
+                            f.write(content)
+                        print(f"   -> Paket yangilandi: {path}")
+                except Exception:
+                    pass
+
+    # Chiqadigan APK fayl nomidagi Nagram/NagramX so'zini Phoenix qilish
+    for g_path in ["TMessagesProj/build.gradle", "TMessagesProj/build.gradle.kts", "TMessagesProj_App/build.gradle"]:
         if os.path.exists(g_path):
             with open(g_path, "r", encoding="utf-8") as f:
                 code = f.read()
-
-            # Asosiy nu.gpu.nagram paket nomini to'liq almashtirish
-            code = code.replace("nu.gpu.nagram", NEW_PACKAGE)
-            code = re.sub(
-                r'applicationId\s*=?\s*["\'][^"\']+["\']',
-                f'applicationId "{NEW_PACKAGE}"',
-                code
-            )
-            # APK fayl nomidagi Nagram/NagramX so'zini Phoenix qilish
             code = code.replace('"NagramX', '"Phoenix').replace('"Nagram', '"Phoenix')
             code = code.replace("'NagramX", "'Phoenix").replace("'Nagram", "'Phoenix")
-
             with open(g_path, "w", encoding="utf-8") as f:
                 f.write(code)
-
-    gs_paths = ["TMessagesProj/google-services.json", "TMessagesProj_App/google-services.json"]
-    for gs in gs_paths:
-        if os.path.exists(gs):
-            with open(gs, "r", encoding="utf-8") as f:
-                gs_data = f.read()
-            gs_data = gs_data.replace("nu.gpu.nagram", NEW_PACKAGE)
-            gs_data = re.sub(r'"package_name"\s*:\s*"[^"]+"', f'"package_name": "{NEW_PACKAGE}"', gs_data)
-            with open(gs, "w", encoding="utf-8") as f:
-                f.write(gs_data)
 
     print(f"3. Paket nomi ({NEW_PACKAGE}) va APK fayl nomi Phoenix qilindi!")
 
@@ -141,26 +140,26 @@ def fix_signing():
             "-dname", "CN=Phoenix, OU=Dev, O=Phoenix, L=Namangan, S=Uzbekistan, C=UZ"
         ], check=True)
 
-    gradle_path = "TMessagesProj/build.gradle"
-    if os.path.exists(gradle_path):
-        with open(gradle_path, "r", encoding="utf-8") as f:
-            g_code = f.read()
+    for gradle_path in ["TMessagesProj/build.gradle", "TMessagesProj/build.gradle.kts"]:
+        if os.path.exists(gradle_path):
+            with open(gradle_path, "r", encoding="utf-8") as f:
+                g_code = f.read()
 
-        match = re.search(r'signingConfigs\s*\{', g_code)
-        if match:
-            start = match.start()
-            brace_count = 0
-            end = start
-            for i in range(match.end() - 1, len(g_code)):
-                if g_code[i] == '{':
-                    brace_count += 1
-                elif g_code[i] == '}':
-                    brace_count -= 1
-                    if brace_count == 0:
-                        end = i + 1
-                        break
+            match = re.search(r'signingConfigs\s*\{', g_code)
+            if match:
+                start = match.start()
+                brace_count = 0
+                end = start
+                for i in range(match.end() - 1, len(g_code)):
+                    if g_code[i] == '{':
+                        brace_count += 1
+                    elif g_code[i] == '}':
+                        brace_count -= 1
+                        if brace_count == 0:
+                            end = i + 1
+                            break
 
-            new_signing = f'''signingConfigs {{
+                new_signing = f'''signingConfigs {{
         release {{
             storeFile file("{keystore_path}")
             storePassword "phoenix123"
@@ -174,10 +173,10 @@ def fix_signing():
             keyPassword "phoenix123"
         }}
     }}'''
-            g_code = g_code[:start] + new_signing + g_code[end:]
-            with open(gradle_path, "w", encoding="utf-8") as f:
-                f.write(g_code)
-            print("5. Keystore yaratildi va signingConfigs xatosiz ulandi!")
+                g_code = g_code[:start] + new_signing + g_code[end:]
+                with open(gradle_path, "w", encoding="utf-8") as f:
+                    f.write(g_code)
+                print("5. Keystore yaratildi va signingConfigs xatosiz ulandi!")
 
 
 if __name__ == "__main__":
