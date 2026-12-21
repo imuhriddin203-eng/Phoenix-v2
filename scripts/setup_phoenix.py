@@ -8,6 +8,7 @@ LOGO_PATH = os.path.join(RES_DIR, "phoenix_logo.png")
 APP_NAME = "Phoenix"
 NEW_PACKAGE = "uz.phoenix.messenger"
 
+
 def make_round_icon(img):
     size = img.size
     mask = Image.new("L", size, 0)
@@ -16,6 +17,7 @@ def make_round_icon(img):
     out = Image.new("RGBA", size, (0, 0, 0, 0))
     out.paste(img, (0, 0), mask=mask)
     return out
+
 
 def update_icons():
     if not os.path.exists(LOGO_PATH):
@@ -57,8 +59,8 @@ def update_icons():
             f.write(adaptive_xml)
     print("1. Ikonkalar yangilandi!")
 
+
 def update_all_names():
-    # Barcha tillardagi strings.xml fayllarida AppName va ichki Nagram/NagramX yozuvlarini almashtirish
     for root, _, files in os.walk(RES_DIR):
         if "strings.xml" in files:
             path = os.path.join(root, "strings.xml")
@@ -78,28 +80,25 @@ def update_all_names():
                     f.write(new_content)
     print(f"2. Ilova va ichki menyu matnlari '{APP_NAME}' ga o'zgartirildi!")
 
+
 def update_package_and_apk_name():
-    # TMessagesProj/build.gradle ichida applicationId va APK fayl nomini o'zgartirish
     gradle_files = ["TMessagesProj/build.gradle", "TMessagesProj_App/build.gradle"]
     for g_path in gradle_files:
         if os.path.exists(g_path):
             with open(g_path, "r", encoding="utf-8") as f:
                 code = f.read()
 
-            # applicationId ni uz.phoenix.messenger qilish
             code = re.sub(
                 r'applicationId\s+["\'][^"\']+["\']',
                 f'applicationId "{NEW_PACKAGE}"',
                 code
             )
-            # Chiqadigan APK fayl nomidagi Nagram/NagramX so'zini Phoenix qilish
             code = code.replace('"NagramX', '"Phoenix').replace('"Nagram', '"Phoenix')
             code = code.replace("'NagramX", "'Phoenix").replace("'Nagram", "'Phoenix")
 
             with open(g_path, "w", encoding="utf-8") as f:
                 f.write(code)
 
-    # google-services.json mavjud bo'lsa, package_name ni moslashtirish (xato bermasligi uchun)
     gs_paths = ["TMessagesProj/google-services.json", "TMessagesProj_App/google-services.json"]
     for gs in gs_paths:
         if os.path.exists(gs):
@@ -111,6 +110,7 @@ def update_package_and_apk_name():
 
     print(f"3. Paket nomi ({NEW_PACKAGE}) va APK fayl nomi Phoenix qilindi!")
 
+
 def enable_global_blur():
     shared_cfg = "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
     if os.path.exists(shared_cfg):
@@ -120,6 +120,7 @@ def enable_global_blur():
         with open(shared_cfg, "w", encoding="utf-8") as f:
             f.write(code)
         print("4. Global Liquid Glass blur yoqildi!")
+
 
 def fix_signing():
     keystore_path = os.path.abspath("phoenix_release.jks")
@@ -141,7 +142,21 @@ def fix_signing():
         with open(gradle_path, "r", encoding="utf-8") as f:
             g_code = f.read()
 
-        new_signing = f'''signingConfigs {{
+        match = re.search(r'signingConfigs\s*\{', g_code)
+        if match:
+            start = match.start()
+            brace_count = 0
+            end = start
+            for i in range(match.end() - 1, len(g_code)):
+                if g_code[i] == '{':
+                    brace_count += 1
+                elif g_code[i] == '}':
+                    brace_count -= 1
+                    if brace_count == 0:
+                        end = i + 1
+                        break
+
+            new_signing = f'''signingConfigs {{
         release {{
             storeFile file("{keystore_path}")
             storePassword "phoenix123"
@@ -155,10 +170,11 @@ def fix_signing():
             keyPassword "phoenix123"
         }}
     }}'''
-        g_code = re.sub(r'signingConfigs\s*\{[\s\S]*?\n\s*\}', new_signing, g_code, count=1)
-        with open(gradle_path, "w", encoding="utf-8") as f:
-            f.write(g_code)
-        print("5. Keystore yaratildi va imzolash sozlandi!")
+            g_code = g_code[:start] + new_signing + g_code[end:]
+            with open(gradle_path, "w", encoding="utf-8") as f:
+                f.write(g_code)
+            print("5. Keystore yaratildi va signingConfigs xatosiz ulandi!")
+
 
 if __name__ == "__main__":
     update_icons()
