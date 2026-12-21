@@ -1,10 +1,12 @@
 import os
 import re
+import subprocess
 from PIL import Image, ImageDraw
 
 RES_DIR = "TMessagesProj/src/main/res"
 LOGO_PATH = os.path.join(RES_DIR, "phoenix_logo.png")
 APP_NAME = "Phoenix"
+NEW_PACKAGE = "uz.phoenix.messenger"
 
 def make_round_icon(img):
     size = img.size
@@ -37,7 +39,6 @@ def update_icons():
         round_img = make_round_icon(resized)
         round_img.save(os.path.join(target_dir, "ic_launcher_round.png"), "PNG")
 
-    # Adaptive icon (Android 8+) uchun foreground rasm va XML
     drawable_v24 = os.path.join(RES_DIR, "drawable-v24")
     os.makedirs(drawable_v24, exist_ok=True)
     fg_img = base_img.resize((432, 432), Image.Resampling.LANCZOS)
@@ -54,23 +55,61 @@ def update_icons():
     for xml_name in ["ic_launcher.xml", "ic_launcher_round.xml"]:
         with open(os.path.join(anydpi_dir, xml_name), "w", encoding="utf-8") as f:
             f.write(adaptive_xml)
-    print("Ikonkalar muvaffaqiyatli yangilandi!")
+    print("1. Ikonkalar yangilandi!")
 
-def update_app_name():
+def update_all_names():
+    # Barcha tillardagi strings.xml fayllarida AppName va ichki Nagram/NagramX yozuvlarini almashtirish
     for root, _, files in os.walk(RES_DIR):
         if "strings.xml" in files:
             path = os.path.join(root, "strings.xml")
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
+
             new_content = re.sub(
                 r'(<string name="AppName"[^>]*>).*?(</string>)',
                 rf'\g<1>{APP_NAME}\g<2>',
                 content
             )
+            new_content = re.sub(r'>([^<]*?)NagramX([^<]*?)<', rf'>\g<1>{APP_NAME}\g<2><', new_content)
+            new_content = re.sub(r'>([^<]*?)Nagram([^<]*?)<', rf'>\g<1>{APP_NAME}\g<2><', new_content)
+
             if new_content != content:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(new_content)
-    print(f"Ilova nomi '{APP_NAME}' ga o'zgartirildi!")
+    print(f"2. Ilova va ichki menyu matnlari '{APP_NAME}' ga o'zgartirildi!")
+
+def update_package_and_apk_name():
+    # TMessagesProj/build.gradle ichida applicationId va APK fayl nomini o'zgartirish
+    gradle_files = ["TMessagesProj/build.gradle", "TMessagesProj_App/build.gradle"]
+    for g_path in gradle_files:
+        if os.path.exists(g_path):
+            with open(g_path, "r", encoding="utf-8") as f:
+                code = f.read()
+
+            # applicationId ni uz.phoenix.messenger qilish
+            code = re.sub(
+                r'applicationId\s+["\'][^"\']+["\']',
+                f'applicationId "{NEW_PACKAGE}"',
+                code
+            )
+            # Chiqadigan APK fayl nomidagi Nagram/NagramX so'zini Phoenix qilish
+            code = code.replace('"NagramX', '"Phoenix').replace('"Nagram', '"Phoenix')
+            code = code.replace("'NagramX", "'Phoenix").replace("'Nagram", "'Phoenix")
+
+            with open(g_path, "w", encoding="utf-8") as f:
+                f.write(code)
+
+    # google-services.json mavjud bo'lsa, package_name ni moslashtirish (xato bermasligi uchun)
+    gs_paths = ["TMessagesProj/google-services.json", "TMessagesProj_App/google-services.json"]
+    for gs in gs_paths:
+        if os.path.exists(gs):
+            with open(gs, "r", encoding="utf-8") as f:
+                gs_data = f.read()
+            gs_data = re.sub(r'"package_name"\s*:\s*"[^"]+"', f'"package_name": "{NEW_PACKAGE}"', gs_data)
+            with open(gs, "w", encoding="utf-8") as f:
+                f.write(gs_data)
+
+    print(f"3. Paket nomi ({NEW_PACKAGE}) va APK fayl nomi Phoenix qilindi!")
 
 def enable_global_blur():
     shared_cfg = "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
@@ -80,8 +119,7 @@ def enable_global_blur():
         code = re.sub(r'public static boolean chatBlur\s*=\s*false;', 'public static boolean chatBlur = true;', code)
         with open(shared_cfg, "w", encoding="utf-8") as f:
             f.write(code)
-        print("Global Liquid Glass blur yoqildi!")
-import subprocess
+        print("4. Global Liquid Glass blur yoqildi!")
 
 def fix_signing():
     keystore_path = os.path.abspath("phoenix_release.jks")
@@ -98,13 +136,11 @@ def fix_signing():
             "-dname", "CN=Phoenix, OU=Dev, O=Phoenix, L=Namangan, S=Uzbekistan, C=UZ"
         ], check=True)
 
-    # TMessagesProj/build.gradle ichidagi signingConfigs ni yangilash
     gradle_path = "TMessagesProj/build.gradle"
     if os.path.exists(gradle_path):
         with open(gradle_path, "r", encoding="utf-8") as f:
             g_code = f.read()
 
-        # release signingConfig blokini tayyor kalitga yo'naltirish
         new_signing = f'''signingConfigs {{
         release {{
             storeFile file("{keystore_path}")
@@ -122,11 +158,11 @@ def fix_signing():
         g_code = re.sub(r'signingConfigs\s*\{[\s\S]*?\n\s*\}', new_signing, g_code, count=1)
         with open(gradle_path, "w", encoding="utf-8") as f:
             f.write(g_code)
-        print("Keystore yaratildi va signingConfigs ulandi!")
+        print("5. Keystore yaratildi va imzolash sozlandi!")
 
 if __name__ == "__main__":
     update_icons()
-    update_app_name()
+    update_all_names()
+    update_package_and_apk_name()
     enable_global_blur()
     fix_signing()
-
