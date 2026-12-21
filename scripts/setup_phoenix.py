@@ -81,6 +81,48 @@ def enable_global_blur():
         with open(shared_cfg, "w", encoding="utf-8") as f:
             f.write(code)
         print("Global Liquid Glass blur yoqildi!")
+import subprocess
+
+def fix_signing():
+    keystore_path = os.path.abspath("phoenix_release.jks")
+    if not os.path.exists(keystore_path):
+        subprocess.run([
+            "keytool", "-genkey", "-v",
+            "-keystore", keystore_path,
+            "-alias", "phoenix",
+            "-keyalg", "RSA",
+            "-keysize", "2048",
+            "-validity", "10000",
+            "-storepass", "phoenix123",
+            "-keypass", "phoenix123",
+            "-dname", "CN=Phoenix, OU=Dev, O=Phoenix, L=Namangan, S=Uzbekistan, C=UZ"
+        ], check=True)
+
+    # TMessagesProj/build.gradle ichidagi signingConfigs ni yangilash
+    gradle_path = "TMessagesProj/build.gradle"
+    if os.path.exists(gradle_path):
+        with open(gradle_path, "r", encoding="utf-8") as f:
+            g_code = f.read()
+
+        # release signingConfig blokini tayyor kalitga yo'naltirish
+        new_signing = f'''signingConfigs {{
+        release {{
+            storeFile file("{keystore_path}")
+            storePassword "phoenix123"
+            keyAlias "phoenix"
+            keyPassword "phoenix123"
+        }}
+        debug {{
+            storeFile file("{keystore_path}")
+            storePassword "phoenix123"
+            keyAlias "phoenix"
+            keyPassword "phoenix123"
+        }}
+    }}'''
+        g_code = re.sub(r'signingConfigs\s*\{[\s\S]*?\n\s*\}', new_signing, g_code, count=1)
+        with open(gradle_path, "w", encoding="utf-8") as f:
+            f.write(g_code)
+        print("Keystore yaratildi va signingConfigs ulandi!")
 
 if __name__ == "__main__":
     update_icons()
